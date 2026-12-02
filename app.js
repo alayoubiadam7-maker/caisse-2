@@ -19,6 +19,7 @@
     soin: 'Choisissez un soin.',
     nombre: 'Nombre de séances invalide (de 1 à 50).',
     jour: 'Ce jour ne peut pas être modifié.',
+    notif: "Ce téléphone n'a pas pu être enregistré pour les notifications.",
     mode: 'Choisissez un mode de paiement.',
     interdit: "Cette action n'est pas autorisée avec ce code.",
     introuvable: 'Ce paiement est introuvable. Actualisez la liste.',
@@ -194,7 +195,8 @@
     $('filtres-grille').hidden = r.role !== 'direction';
     $('bloc-jour').hidden = r.role === 'direction';
     etat.grilleMois = aujourdhuiISO().slice(0, 7);
-    afficherVue('grille');
+    // Une notification touchée ouvre directement l'onglet Activité.
+    afficherVue(r.role === 'direction' && location.hash === '#activite' ? 'activite' : 'grille');
     if (r.role === 'direction' && r.nom !== 'Gérant') chargerSecurite();
   }
 
@@ -236,6 +238,7 @@
     $('ecran-app').hidden = true; $('ecran-faceid').hidden = true; $('ecran-connexion').hidden = false;
     vider($('liste-jour')); vider($('detail')); vider($('grille-tete')); vider($('grille-corps')); vider($('grille-pied'));
     $('voile-case').hidden = true; document.body.classList.remove('fige');
+    suivreJournal(false); vider($('journal'));
     dire('message-connexion', message || '', message ? 'erreur' : '');
     $('code').focus();
   }
@@ -246,9 +249,12 @@
   function afficherVue(vue) {
     $('vue-grille').hidden = vue !== 'grille';
     $('vue-tableau').hidden = vue !== 'tableau';
+    $('vue-activite').hidden = vue !== 'activite';
+    suivreJournal(vue === 'activite');
     Array.prototype.forEach.call(document.querySelectorAll('.onglet'), function (o) { o.setAttribute('aria-pressed', String(o.getAttribute('data-vue') === vue)); });
     window.scrollTo(0, 0);
     if (vue === 'grille') chargerGrille();
+    else if (vue === 'activite') { chargerJournal(); majNotif(); }
     else chargerResume();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.onglet'), function (o) {
@@ -560,6 +566,131 @@
       dire('message-grille', 'Ajouté : ' + p.soin + (c.col.montantSeul ? '' : ' ' + p.nombre + '(' + nombreCourt(p.prix) + ')') + ' = ' + dt(p.montant) + ', ' + p.mode.toLowerCase() + '.', 'succes');
       chargerGrille();
     });
+  });
+
+  // ----- Activité : journal de tout ce qui se passe -----
+  var demandeJournal = 0, minuteurJournal = null;
+  var SVG = 'http://www.w3.org/2000/svg';
+  var TRACES = {
+    paiement: ['M12 6v12', 'M6 12h12'],
+    annulation: ['M7 7l10 10', 'M17 7L7 17'],
+    connexion: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4.5 20a7.5 7.5 0 0 1 15 0'],
+    alerte: ['M12 4l9 16H3z', 'M12 10v4', 'M12 17.2v.3'],
+    resume: ['M5 19V11', 'M12 19V6', 'M19 19v-5'],
+    test: ['M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9']
+  };
+  function icone(type) {
+    var s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('width', '18'); s.setAttribute('height', '18');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+    (TRACES[type] || TRACES.test).forEach(function (d) { var p = document.createElementNS(SVG, 'path'); p.setAttribute('d', d); s.appendChild(p); });
+    var b = el('span', 'evt-icone evt-' + (TRACES[type] ? type : 'test')); b.appendChild(s);
+    return b;
+  }
+  function chargerJournal() {
+    var n = ++demandeJournal;
+    appel({ action: 'journal' }).then(function (r) {
+      if (n !== demandeJournal) return;
+      var boite = $('journal'); vider(boite);
+      if (!r.ok) { boite.appendChild(el('p', 'vide', texteErreur(r))); return; }
+      if (!r.evenements.length) { boite.appendChild(el('p', 'vide', "Rien pour l'instant. Chaque paiement, annulation et connexion apparaîtra ici.")); return; }
+      var jourCourant = '', ul = null, auj = aujourdhuiISO();
+      r.evenements.forEach(function (e) {
+        var j = e.quand.slice(0, 10);
+        if (j !== jourCourant) {
+          jourCourant = j;
+          var l = j === auj ? "Aujourd'hui" : libelleJour(j);
+          boite.appendChild(el('h3', 'evt-jour', l));
+          ul = el('ul', 'liste evt-liste'); boite.appendChild(ul);
+        }
+        var li = el('li', 'evt');
+        li.appendChild(icone(e.type));
+        var q = el('div', 'quoi');
+        q.appendChild(el('strong', '', e.titre));
+        q.appendChild(el('span', '', e.texte));
+        li.appendChild(q);
+        li.appendChild(el('span', 'heure', e.quand.slice(11, 16)));
+        ul.appendChild(li);
+      });
+    });
+  }
+  $('actualiser-journal').addEventListener('click', chargerJournal);
+  window.addEventListener('hashchange', function () { if (location.hash === '#activite' && etat.role === 'direction') afficherVue('activite'); });
+  function suivreJournal(actif) {
+    if (minuteurJournal) { clearInterval(minuteurJournal); minuteurJournal = null; }
+    if (actif) minuteurJournal = setInterval(function () { if (!document.hidden && !$('vue-activite').hidden) chargerJournal(); }, 30000);
+  }
+
+  // ----- Notifications sur ce téléphone (Web Push) -----
+  var cleNotif = '';
+  function notifPossible() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext; }
+  function iosSansInstallation() {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var installee = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+    return ios && !installee;
+  }
+  function abonnementActuel() {
+    return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); });
+  }
+  function majNotif() {
+    var b = $('notif-bouton'), etatTexte = $('notif-etat');
+    dire('message-notif', '');
+    if (iosSansInstallation()) {
+      b.hidden = true;
+      etatTexte.textContent = "Sur iPhone, installez d'abord la caisse : dans Safari, touchez Partager puis « Sur l'écran d'accueil ». Ouvrez-la ensuite depuis son icône pour activer les notifications.";
+      return;
+    }
+    if (!notifPossible()) {
+      b.hidden = true;
+      etatTexte.textContent = "Ce navigateur ne permet pas les notifications. Ouvrez la caisse dans Chrome (Android) ou installée sur l'écran d'accueil (iPhone).";
+      return;
+    }
+    if (Notification.permission === 'denied') {
+      b.hidden = true;
+      etatTexte.textContent = 'Les notifications sont bloquées pour la caisse. Autorisez-les dans les réglages du téléphone (Notifications, puis Caisse), puis revenez ici.';
+      return;
+    }
+    if (!cleNotif) appel({ action: 'notif-cle' }).then(function (r) { if (r.ok) cleNotif = r.cle; });
+    abonnementActuel().then(function (sub) {
+      b.hidden = false;
+      b.setAttribute('data-actif', sub ? '1' : '');
+      b.textContent = sub ? 'Désactiver sur ce téléphone' : 'Activer les notifications';
+      b.className = sub ? 'bouton contour grand' : 'bouton plein grand';
+      etatTexte.textContent = sub
+        ? 'Activées sur ce téléphone : vous recevez chaque paiement, annulation, connexion et code faux, et un résumé chaque soir vers 20h30.'
+        : 'Recevez chaque paiement, annulation, connexion et code faux, et un résumé chaque soir vers 20h30.';
+    });
+  }
+  $('notif-bouton').addEventListener('click', function () {
+    var b = $('notif-bouton'); b.disabled = true;
+    function fin(message, genre) { b.disabled = false; majNotif(); if (message) setTimeout(function () { dire('message-notif', message, genre); }, 50); }
+    if (b.getAttribute('data-actif')) {
+      abonnementActuel().then(function (sub) {
+        if (!sub) return fin();
+        var endpoint = sub.endpoint;
+        return sub.unsubscribe().then(function () { return appel({ action: 'notif-desabonner', endpoint: endpoint }); })
+          .then(function () { fin('Notifications désactivées sur ce téléphone.', 'succes'); });
+      }).catch(function () { fin("La désactivation n'a pas abouti. Réessayez."); });
+      return;
+    }
+    // La demande d'autorisation doit partir directement du geste (exigence de l'iPhone).
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== 'granted') return fin("Vous n'avez pas autorisé les notifications.");
+      var cle = cleNotif ? Promise.resolve(cleNotif) : appel({ action: 'notif-cle' }).then(function (r) { if (!r.ok) throw r; return r.cle; });
+      return cle.then(function (c) {
+        cleNotif = c;
+        return navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: versTampon(c) });
+        });
+      }).then(function (sub) {
+        var j = sub.toJSON();
+        return appel({ action: 'notif-abonner', endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+      }).then(function (r) {
+        if (!r.ok) throw r;
+        fin('Notifications activées : une notification de test arrive sur ce téléphone.', 'succes');
+      });
+    }).catch(function (e) { fin(e && e.raison ? texteErreur(e) : "L'activation n'a pas abouti. Réessayez."); });
   });
 
   // ----- Annulation -----

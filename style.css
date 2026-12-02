@@ -196,6 +196,22 @@ button.case:focus-visible { outline: 2px solid var(--teinte); outline-offset: -2
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
 .actions .bouton { padding: 10px 12px; font-size: 16px; }
 
+/* ===== Activité ===== */
+.notif-carte .doux { margin-bottom: 14px; }
+.notif-carte .message { margin-top: 12px; }
+.evt-jour { font-size: 13px; color: var(--second); text-transform: uppercase; letter-spacing: .02em; font-weight: 500; margin: 18px 0 2px; }
+.evt-jour:first-child { margin-top: 4px; }
+.evt-liste li { grid-template-columns: auto 1fr auto; align-items: start; }
+.evt-liste .quoi span { display: block; line-height: 1.35; }
+.evt-liste .heure { padding-top: 2px; }
+.evt-icone { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; }
+.evt-paiement { background: #E6F4EA; color: #17602A; }
+.evt-annulation { background: #FDECEC; color: #A1121F; }
+.evt-connexion { background: #E5EEFB; color: #1E4FA3; }
+.evt-alerte { background: #FDF0DC; color: #8A5000; }
+.evt-resume { background: var(--teinte-claire); color: var(--teinte-fonce); }
+.evt-test { background: var(--remplissage); color: var(--second); }
+
 /* ===== Analyse (direction) ===== */
 .segments { display: inline-flex; background: rgba(118, 118, 128, .12); padding: 2px; border-radius: 9px; }
 .segment { background: none; border: 0; padding: 6px 18px; border-radius: 7px; font-weight: 500; font-size: 14px; min-height: 34px; color: var(--texte); }
