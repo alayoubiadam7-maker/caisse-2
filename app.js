@@ -189,7 +189,6 @@
     $('ecran-connexion').hidden = true; $('ecran-app').hidden = false;
     $('role').textContent = r.nom || (r.role === 'direction' ? 'Direction' : 'Secrétaire');
     construireChoix('choix-mode-case', 'mode-case', etat.modes);
-    $('libelle-part').textContent = 'Part de ' + etat.therapeute;
     $('onglets').hidden = r.role !== 'direction';
     $('bloc-securite').hidden = r.role !== 'direction' || r.nom === 'Gérant';
     $('filtres-grille').hidden = r.role !== 'direction';
@@ -346,8 +345,8 @@
 
   // Colonnes affichées : celles de la caisse, plus « Autres » pour d'anciens soins s'il y en a.
   function colonnesAffichees() {
-    var cols = etat.colonnes.slice(), connues = cols.map(function (c) { return c.cle; });
-    if (etat.grille.some(function (p) { return connues.indexOf(p.soin) === -1; })) cols.push({ cle: '__autres', nom: 'Autres', groupe: 'Autres', lecture: true });
+    var cols = etat.colonnes.slice();
+    if (etat.grille.some(function (p) { return !colonneDe(p.soin); })) cols.push({ cle: '__autres', nom: 'Autres', groupe: 'Autres', lecture: true });
     return cols;
   }
   function planColonnes() {
@@ -366,14 +365,21 @@
     if (direction) plan.push({ type: 'total', groupe: '', teinte: '' });
     return plan;
   }
-  function cleSoin(p, connues) { return connues.indexOf(p.soin) === -1 ? '__autres' : p.soin; }
+  function colonneDe(soin) {
+    for (var i = 0; i < etat.colonnes.length; i++) {
+      var c = etat.colonnes[i];
+      if (c.cle === soin || (c.anciens && c.anciens.indexOf(soin) !== -1)) return c.cle;
+    }
+    return null;
+  }
+  function cleSoin(p) { return colonneDe(p.soin) || '__autres'; }
 
   function dessinerGrille() {
     var direction = etat.role === 'direction', auj = aujourdhuiISO();
     var plan = planColonnes(), connues = etat.colonnes.map(function (c) { return c.cle; });
     var parCase = {};
     etat.grille.forEach(function (p) {
-      var k = p.jour + '|' + cleSoin(p, connues);
+      var k = p.jour + '|' + cleSoin(p);
       (parCase[k] = parCase[k] || []).push(p);
     });
     Object.keys(parCase).forEach(function (k) { parCase[k].sort(function (a, b) { return a.quand < b.quand ? -1 : 1; }); });
@@ -491,7 +497,7 @@
     $('titre-case').textContent = col.nom || col.cle;
     $('date-case').textContent = libelleJour(jour) + (jour === auj ? " (aujourd'hui)" : '');
     var ul = $('liste-case'); vider(ul);
-    var tous = etat.grille.filter(function (p) { return p.jour === jour && p.soin === col.cle; })
+    var tous = etat.grille.filter(function (p) { return p.jour === jour && colonneDe(p.soin) === col.cle; })
       .sort(function (a, b) { return a.quand < b.quand ? -1 : 1; });
     tous.forEach(function (p) {
       var li = el('li', p.annule ? 'annule' : '');
@@ -762,7 +768,6 @@
       $('nombre').textContent = String(r.nombre);
       $('moyen').textContent = r.nombre ? dt(Math.round(r.total / r.nombre * 1000) / 1000) : '–';
       $('annules').textContent = String(r.annules);
-      $('part-t').textContent = dt(r.partT);
       dessinerSerie(r);
       dessinerBarres('par-mode', r.parMode, r.total);
       dessinerBarres('par-soin', r.parSoin, r.total);

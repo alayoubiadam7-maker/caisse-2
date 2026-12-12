@@ -216,7 +216,7 @@ button.case:focus-visible { outline: 2px solid var(--teinte); outline-offset: -2
 .segments { display: inline-flex; background: rgba(118, 118, 128, .12); padding: 2px; border-radius: 9px; }
 .segment { background: none; border: 0; padding: 6px 18px; border-radius: 7px; font-weight: 500; font-size: 14px; min-height: 34px; color: var(--texte); }
 .segment[aria-pressed="true"] { background: #FFFFFF; box-shadow: 0 3px 8px rgba(0, 0, 0, .12), 0 1px 1px rgba(0, 0, 0, .04); font-weight: 600; }
-.chiffres { display: grid; grid-template-columns: 2fr repeat(4, 1fr); gap: 12px; }
+.chiffres { display: grid; grid-template-columns: 2fr repeat(3, 1fr); gap: 12px; }
 .chiffre { background: var(--carte); border-radius: var(--rayon); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
 .chiffre.principal { background: var(--teinte); color: #FFFFFF; }
 .chiffre-libelle { font-size: 13px; color: var(--second); }
