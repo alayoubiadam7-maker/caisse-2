@@ -190,12 +190,15 @@
     $('role').textContent = r.nom || (r.role === 'direction' ? 'Direction' : 'Secrétaire');
     construireChoix('choix-mode-case', 'mode-case', etat.modes);
     $('onglets').hidden = r.role !== 'direction';
+    // L'onglet Activité (journal et notifications) est réservé à la direction, pas au gérant.
+    var ongletActivite = document.querySelector('.onglet[data-vue="activite"]');
+    if (ongletActivite) ongletActivite.hidden = r.nom === 'Gérant';
     $('bloc-securite').hidden = r.role !== 'direction' || r.nom === 'Gérant';
     $('filtres-grille').hidden = r.role !== 'direction';
     $('bloc-jour').hidden = r.role === 'direction';
     etat.grilleMois = aujourdhuiISO().slice(0, 7);
     // Une notification touchée ouvre directement l'onglet Activité.
-    afficherVue(r.role === 'direction' && location.hash === '#activite' ? 'activite' : 'grille');
+    afficherVue(r.role === 'direction' && r.nom !== 'Gérant' && location.hash === '#activite' ? 'activite' : 'grille');
     if (r.role === 'direction' && r.nom !== 'Gérant') chargerSecurite();
   }
 
