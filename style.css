@@ -285,3 +285,11 @@ button.case:focus-visible { outline: 2px solid var(--teinte); outline-offset: -2
   .grille-defile { max-height: 64vh; }
   .grille td { min-width: 80px; }
 }
+
+/* Ordinateur du cabinet */
+.pc-lier { margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(60, 60, 67, .18); display: grid; gap: 10px; text-align: left; }
+.pc-lier .champ { font-size: 22px; letter-spacing: .3em; text-align: center; }
+.pc-lier .champ::placeholder { font-size: 17px; letter-spacing: normal; }
+.titre-pc { margin-top: 18px; }
+.code-pc { font-size: 40px; font-weight: 700; letter-spacing: .12em; text-align: center; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

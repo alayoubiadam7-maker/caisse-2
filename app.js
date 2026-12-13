@@ -26,6 +26,8 @@
     reseau: "Pas de connexion avec la caisse. Vérifiez internet et réessayez.",
     faceid: "Face ID n'a pas été reconnu. Réessayez.",
     appareils: "Le nombre maximum d'appareils Face ID est atteint.",
+    'pc-code': "Code d'autorisation incorrect. Vérifiez les 6 chiffres affichés sur le téléphone.",
+    'pc-expire': "Ce code a expiré. Demandez-en un nouveau sur le téléphone de la direction (onglet Analyse, tout en bas).",
     defaut: "Une erreur est survenue. Réessayez dans un instant."
   };
 
@@ -76,7 +78,7 @@
     var code = $('code').value.trim();
     if (!code) return dire('message-connexion', "Écrivez votre code d'accès.");
     var b = $('bouton-connexion'); b.disabled = true; b.textContent = 'Connexion…';
-    appel({ action: 'connexion', code: code }).then(function (r) {
+    appel({ action: 'connexion', code: code, ordinateur: lireOrdinateur() }).then(function (r) {
       b.disabled = false; b.textContent = 'Se connecter';
       if (!r.ok) return dire('message-connexion', r.raison === 'config' ? "L'application n'est pas encore reliée à la caisse Google." : texteErreur(r));
       $('code').value = '';
@@ -180,6 +182,45 @@
   });
   $('faceid-retour').addEventListener('click', function () { attente = null; deconnecter(''); });
 
+  // ----- Ordinateur du cabinet : la direction y entre avec son code seul, une fois l'ordinateur autorisé -----
+  function lireOrdinateur() { try { return localStorage.getItem('caisse-ordinateur') || ''; } catch (e) { return ''; } }
+  function garderOrdinateur(v) { try { if (v) localStorage.setItem('caisse-ordinateur', v); else localStorage.removeItem('caisse-ordinateur'); } catch (e) {} }
+  $('pc-valider').addEventListener('click', function () {
+    if (!attente) return;
+    var code = $('pc-code').value.replace(/\D/g, '');
+    if (code.length !== 6) return dire('message-pc', "Entrez les 6 chiffres affichés sur le téléphone.");
+    var b = $('pc-valider'), a = attente; b.disabled = true; dire('message-pc', '');
+    appel({ action: 'pc-lier', code: code, nom: 'Ordinateur du cabinet' }).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) return dire('message-pc', texteErreur(r));
+      garderOrdinateur(r.ordinateur);
+      $('pc-code').value = '';
+      var s = { jeton: a.jeton, role: 'direction', nom: r.nom || a.nom, soins: a.soins, modes: a.modes, colonnes: a.colonnes, therapeute: a.therapeute };
+      attente = null; $('ecran-faceid').hidden = true;
+      demarrer(s);
+      dire('message-tableau', 'Cet ordinateur est autorisé : la prochaine fois, votre code suffira ici.', 'succes');
+    });
+  });
+  $('pc-autoriser').addEventListener('click', function () {
+    var b = $('pc-autoriser'); b.disabled = true; dire('message-pc-securite', '');
+    appel({ action: 'pc-autoriser' }).then(function (r) {
+      b.disabled = false;
+      if (!r.ok) return dire('message-pc-securite', texteErreur(r));
+      $('code-pc').textContent = r.code.slice(0, 3) + ' ' + r.code.slice(3);
+      $('code-pc').hidden = false;
+      dire('message-pc-securite', "Sur l'ordinateur, entrez le code direction, puis ce code. Il est valable " + r.minutes + ' minutes et ne sert qu\'une fois.', 'succes');
+    });
+  });
+  $('pc-retirer').addEventListener('click', function () {
+    if (!window.confirm('Retirer tous les ordinateurs autorisés ? Il faudra les autoriser à nouveau.')) return;
+    appel({ action: 'pc-retirer' }).then(function (r) {
+      if (!r.ok) return dire('message-pc-securite', texteErreur(r));
+      $('code-pc').hidden = true;
+      dire('message-pc-securite', 'Les ordinateurs autorisés ont été retirés.', 'succes');
+      chargerSecurite();
+    });
+  });
+
   function demarrer(r) {
     etat.jeton = r.jeton; etat.role = r.role; etat.soins = r.soins || []; etat.modes = r.modes || [];
     etat.colonnes = r.colonnes || etat.soins.map(function (c) { return { cle: c, groupe: 'Soins' }; });
@@ -213,6 +254,11 @@
         ? 'Face ID est activé sur ' + n + (n > 1 ? ' appareils' : ' appareil') + '. Sans lui, le code direction seul ne permet pas de voir les montants.'
         : "Face ID n'est pas encore activé.";
       $('ajouter-appareil').hidden = !faceIDPossible();
+      var pc = o.ordinateurs || 0;
+      $('texte-pc').textContent = pc
+        ? pc + (pc > 1 ? ' ordinateurs autorisés' : ' ordinateur autorisé') + " : la direction peut y entrer avec son code seul."
+        : "Aucun ordinateur autorisé. Pour entrer sur l'ordinateur du cabinet avec le code seul, autorisez-le ici.";
+      $('pc-retirer').hidden = !pc;
     });
   }
   $('ajouter-appareil').addEventListener('click', function () {

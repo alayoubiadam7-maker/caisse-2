@@ -44,6 +44,13 @@
     <p class="doux" id="faceid-texte"></p>
     <button type="button" class="bouton plein" id="bouton-faceid">Déverrouiller avec Face ID</button>
     <p class="message" id="message-faceid" role="alert" hidden></p>
+    <div class="pc-lier">
+      <p class="doux"><strong>Sur l'ordinateur du cabinet ?</strong> Sur votre téléphone, ouvrez l'onglet Analyse, touchez « Autoriser un ordinateur » (tout en bas), puis entrez ici le code à 6 chiffres. Ensuite, votre code suffira sur cet ordinateur.</p>
+      <label class="sr" for="pc-code">Code d'autorisation à 6 chiffres</label>
+      <input id="pc-code" class="champ" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="Code à 6 chiffres">
+      <button type="button" class="bouton contour" id="pc-valider">Autoriser cet ordinateur</button>
+      <p class="message" id="message-pc" role="alert" hidden></p>
+    </div>
     <button type="button" class="lien" id="faceid-retour">Retour</button>
   </div>
 </main>
@@ -216,6 +223,12 @@
       <p class="doux" id="texte-securite"></p>
       <button type="button" class="bouton contour" id="ajouter-appareil">Ajouter cet appareil</button>
       <p class="message" id="message-securite" role="status" hidden></p>
+      <h2 class="titre-pc">Ordinateur du cabinet</h2>
+      <p class="doux" id="texte-pc"></p>
+      <button type="button" class="bouton contour" id="pc-autoriser">Autoriser un ordinateur</button>
+      <p class="code-pc" id="code-pc" hidden></p>
+      <button type="button" class="lien" id="pc-retirer" hidden>Retirer les ordinateurs autorisés</button>
+      <p class="message" id="message-pc-securite" role="status" hidden></p>
     </section>
   </main>
 </div>
